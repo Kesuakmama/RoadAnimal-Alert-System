@@ -1,0 +1,12 @@
+# RoadAnimal Alert - Dependencies
+# Python 3.10+ recommended
+
+# Computer Vision & Deep Learning
+ultralytics>=8.0.0
+opencv-python>=4.8.0
+numpy>=1.24.0
+Pillow>=10.0.0
+
+# Backend Web Framework & Utilities
+flask>=3.0.0
+requests>=2.31.0

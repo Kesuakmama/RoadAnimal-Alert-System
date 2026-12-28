@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>RoadAnimal Alert - AI Road Animal Detection System</title>
+    <link rel="stylesheet" href="style.css" />
+    <!-- Chart.js for interactive analytics graphs -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+
+<!-- ===== Navigation Bar ===== -->
+<nav class="navbar">
+    <div class="nav-brand">
+        <span class="nav-icon">🛣️</span>
+        <span class="nav-title">RoadAnimal Alert</span>
+    </div>
+    <div class="nav-links">
+        <a href="#dashboard" class="nav-link active" data-page="dashboard">Dashboard</a>
+        <a href="#monitor"   class="nav-link"        data-page="monitor">Live Monitor</a>
+        <a href="#history"   class="nav-link"        data-page="history">Detection History</a>
+        <a href="#analytics" class="nav-link"        data-page="analytics">Analytics</a>
+        <a href="#settings"  class="nav-link"        data-page="settings">Settings</a>
+    </div>
+    <div class="nav-right">
+        <button class="theme-toggle-btn" onclick="toggleTheme()" title="Toggle Dark/Light Theme">🌓</button>
+        <div class="nav-status">
+            <span id="nav-status-dot" class="status-dot dot-idle"></span>
+            <span id="nav-status-text">IDLE</span>
+        </div>
+    </div>
+</nav>
+
+<!-- ===== Global Error Banner ===== -->
+<div id="global-error-banner" class="global-error hidden">
+    <span class="error-icon">⚠️</span>
+    <span id="global-error-text">An error occurred</span>
+    <button class="close-error-btn" onclick="dismissError()">✕</button>
+</div>
+
+<!-- ===== Main Container ===== -->
+<main class="main">
+
+    <!-- ================================================================= -->
+    <!-- PAGE 1: DASHBOARD                                                 -->
+    <!-- ================================================================= -->
+    <section id="page-dashboard" class="page active">
+
+        <div class="page-header">
+            <h1>RoadAnimal Alert Dashboard</h1>
+            <p class="subtitle">AI-powered computer vision driver assistance and hazard detection</p>
+        </div>
+
+        <!-- Metric Stat Cards -->
+        <div class="cards-row">
+            <div class="stat-card" id="card-status">
+                <div class="stat-label">System Status</div>
+                <div class="stat-value" id="stat-status">IDLE</div>
+                <div class="stat-sub" id="stat-fps">— FPS</div>
+            </div>
+            <div class="stat-card" id="card-animals">
+                <div class="stat-label">Current Animals</div>
+                <div class="stat-value" id="stat-animals">0</div>
+                <div class="stat-sub" id="stat-unique">0 unique tracked</div>
+            </div>
+            <div class="stat-card" id="card-risk">
+                <div class="stat-label">Current Risk</div>
+                <div class="stat-value" id="stat-risk">—</div>
+                <div class="stat-sub" id="stat-risk-reason">No active detection</div>
+            </div>
+            <div class="stat-card" id="card-alerts">
+                <div class="stat-label">Total Alerts</div>
+                <div class="stat-value" id="stat-alerts">0</div>
+                <div class="stat-sub" id="stat-evidence">0 photos captured</div>
+            </div>
+        </div>
+
+        <!-- Latest Detection & Pipeline Controls -->
+        <div class="section-row">
+            <!-- Latest Detection Panel -->
+            <div class="panel" id="panel-latest">
+                <div class="panel-header">
+                    <span>Latest Detection Event</span>
+                    <span class="panel-badge" id="latest-ts">None</span>
+                </div>
+                <div class="panel-body" id="latest-body">
+                    <div class="empty-state">No detections yet. Select a camera channel and start detection.</div>
+                </div>
+            </div>
+
+            <!-- Pipeline Controls Panel -->
+            <div class="panel" id="panel-controls">
+                <div class="panel-header">Camera Feed Selection & Controls</div>
+                <div class="panel-body controls-body">
+                    <div class="control-group">
+                        <label for="source-select">Select Camera / Video Source:</label>
+                        <select id="source-select" onchange="onSourceTypeChange()">
+                            <option value="cam1">Camera 1: Highway Corridor (Cattle Crossing)</option>
+                            <option value="cam2">Camera 2: National Park Sector (Bison & Wildlife)</option>
+                            <option value="cam3">Camera 3: Rural Junction (Bulls & Livestock)</option>
+                            <option value="cam4">Camera 4: Mountain Pass (Sheep Herd)</option>
+                            <option value="webcam">Live Vehicle Dashcam (Webcam 0)</option>
+                            <option value="custom_video">Custom Video File Path</option>
+                            <option value="custom_cam">Custom Camera Index (1, 2...)</option>
+                        </select>
+                    </div>
+
+                    <div id="custom-source-wrap" class="control-group hidden">
+                        <label for="custom-source-input" id="custom-source-label">Source Path / Index:</label>
+                        <input type="text" id="custom-source-input" placeholder="e.g. videos/road.mp4 or 1" />
+                    </div>
+
+                    <div class="btn-group">
+                        <button class="btn btn-success" id="btn-start" onclick="startPipeline()">▶ Start Detection</button>
+                        <button class="btn btn-danger"  id="btn-stop"  onclick="stopPipeline()" disabled>■ Stop</button>
+                    </div>
+
+                    <div class="alert-banner hidden" id="alert-banner">
+                        <span class="alert-icon">🚨</span>
+                        <span id="alert-text">ANIMAL ON ROAD</span>
+                    </div>
+
+                    <div id="control-error-box" class="control-error hidden"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Recent Detections Quick Table -->
+        <div class="panel">
+            <div class="panel-header">
+                Recent Detection Events
+                <span class="panel-badge" id="badge-total">0 total</span>
+            </div>
+            <div class="panel-body no-pad">
+                <div class="table-wrapper">
+                    <table class="det-table" id="dash-table">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Timestamp</th>
+                                <th>Animal</th>
+                                <th>Confidence</th>
+                                <th>Zone</th>
+                                <th>Risk</th>
+                            </tr>
+                        </thead>
+                        <tbody id="dash-tbody">
+                            <tr><td colspan="6" class="empty-row">No active detections recorded.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ================================================================= -->
+    <!-- PAGE 2: LIVE MONITOR                                              -->
+    <!-- ================================================================= -->
+    <section id="page-monitor" class="page">
+        <div class="page-header">
+            <h1>Live Multi-Camera Monitor</h1>
+            <p class="subtitle">Real-time computer vision stream annotated with danger zone, tracking & risk badges</p>
+        </div>
+
+        <!-- Quick Camera Switcher Bar -->
+        <div class="camera-switch-bar">
+            <span class="cam-switch-label">Select Active Camera:</span>
+            <button class="cam-btn active" id="cambtn-cam1" onclick="switchCamera('cam1')">Cam 1: Highway Cows</button>
+            <button class="cam-btn" id="cambtn-cam2" onclick="switchCamera('cam2')">Cam 2: Wildlife Bison</button>
+            <button class="cam-btn" id="cambtn-cam3" onclick="switchCamera('cam3')">Cam 3: Rural Bulls</button>
+            <button class="cam-btn" id="cambtn-cam4" onclick="switchCamera('cam4')">Cam 4: Mountain Sheep</button>
+            <button class="cam-btn" id="cambtn-webcam" onclick="switchCamera('webcam')">📹 Live Dashcam</button>
+        </div>
+
+        <div class="monitor-layout">
+            <div class="video-wrapper">
+                <img id="video-feed" src="" alt="Live Video Feed" class="video-stream" />
+                <div class="video-overlay" id="video-overlay">
+                    <div class="overlay-msg">
+                        <span style="font-size:2rem;display:block;margin-bottom:0.5rem">📹</span>
+                        <span>Pipeline is IDLE. Click <strong>Start Detection</strong> to stream.</span>
+                    </div>
+                </div>
+            </div>
+            <div class="monitor-sidebar">
+                <div class="panel">
+                    <div class="panel-header">Telemetry & Status</div>
+                    <div class="panel-body">
+                        <div class="live-row"><span class="live-label">Status</span><span class="live-val" id="live-status">IDLE</span></div>
+                        <div class="live-row"><span class="live-label">Camera</span><span class="live-val small" id="live-camera-name">Camera 1</span></div>
+                        <div class="live-row"><span class="live-label">Processing Speed</span><span class="live-val" id="live-fps">— FPS</span></div>
+                        <div class="live-row"><span class="live-label">Active Animals</span><span class="live-val" id="live-animals">0</span></div>
+                        <div class="live-row"><span class="live-label">Unique Tracked</span><span class="live-val" id="live-unique">0</span></div>
+                        <div class="live-row"><span class="live-label">Risk Level</span><span class="live-val risk-badge" id="live-risk">—</span></div>
+                        <div class="live-row"><span class="live-label">Risk Reason</span><span class="live-val small" id="live-reason">—</span></div>
+                        <div class="live-row"><span class="live-label">Total Alerts</span><span class="live-val" id="live-alerts">0</span></div>
+                        <div class="live-row"><span class="live-label">Source Path</span><span class="live-val small" id="live-source">—</span></div>
+                    </div>
+                </div>
+                <div class="panel">
+                    <div class="panel-header">Active Target Details</div>
+                    <div class="panel-body" id="monitor-latest">
+                        <div class="empty-state">Waiting for target animal detection…</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ================================================================= -->
+    <!-- PAGE 3: DETECTION HISTORY                                         -->
+    <!-- ================================================================= -->
+    <section id="page-history" class="page">
+        <div class="page-header">
+            <h1>Detection History</h1>
+            <p class="subtitle">Complete verifiable history stored in SQLite — search, filter, and inspect evidence</p>
+        </div>
+
+        <!-- Filter Card -->
+        <div class="filter-card">
+            <div class="filter-row">
+                <!-- Search box -->
+                <div class="filter-group">
+                    <label class="filter-label">Search Animal Name</label>
+                    <div class="search-wrap">
+                        <span class="search-icon">🔍</span>
+                        <input
+                            type="text"
+                            id="hist-search"
+                            class="search-input"
+                            placeholder="e.g. COW, DOG, SHEEP…"
+                            oninput="debounceHistory()"
+                        />
+                        <button class="clear-btn hidden" id="btn-clear-search" onclick="clearSearch()">✕</button>
+                    </div>
+                </div>
+
+                <!-- Animal dropdown -->
+                <div class="filter-group">
+                    <label class="filter-label">Animal Type</label>
+                    <select id="hist-animal" onchange="resetAndLoad()">
+                        <option value="">All Animals</option>
+                    </select>
+                </div>
+
+                <!-- Risk filter -->
+                <div class="filter-group">
+                    <label class="filter-label">Risk Level</label>
+                    <select id="hist-risk" onchange="resetAndLoad()">
+                        <option value="">All Risks</option>
+                        <option value="HIGH">🔴 High</option>
+                        <option value="MEDIUM">🟡 Medium</option>
+                        <option value="LOW">🟢 Low</option>
+                    </select>
+                </div>
+
+                <!-- Zone filter -->
+                <div class="filter-group">
+                    <label class="filter-label">Danger Zone</label>
+                    <select id="hist-zone" onchange="resetAndLoad()">
+                        <option value="">All Zones</option>
+                        <option value="ON ROAD">On Road</option>
+                        <option value="NEAR ROAD">Near Road</option>
+                        <option value="SAFE">Safe</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Date Range and Reset -->
+            <div class="filter-row filter-row-2">
+                <div class="filter-group">
+                    <label class="filter-label">From Date</label>
+                    <input type="date" id="hist-date-from" onchange="resetAndLoad()" />
+                </div>
+                <div class="filter-group">
+                    <label class="filter-label">To Date</label>
+                    <input type="date" id="hist-date-to" onchange="resetAndLoad()" />
+                </div>
+                <div class="filter-actions">
+                    <button class="btn btn-outline" onclick="resetAndLoad()">🔄 Apply Filters</button>
+                    <button class="btn btn-outline" onclick="clearAllFilters()">✕ Clear All</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- History Table Panel -->
+        <div class="panel">
+            <div class="panel-header">
+                Detection Records
+                <span class="filter-active-badge hidden" id="filter-active-badge">Filtered</span>
+                <span class="panel-badge" id="hist-count-badge">—</span>
+            </div>
+            <div class="panel-body no-pad">
+                <div class="table-wrapper">
+                    <table class="det-table" id="hist-table">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Timestamp</th>
+                                <th>Animal</th>
+                                <th>Track ID</th>
+                                <th>Confidence</th>
+                                <th>Zone</th>
+                                <th>Risk</th>
+                                <th>Risk Reason</th>
+                                <th>Evidence</th>
+                            </tr>
+                        </thead>
+                        <tbody id="hist-tbody">
+                            <tr><td colspan="9" class="empty-row">Loading records from SQLite…</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Pagination -->
+        <div class="pagination">
+            <button class="btn btn-outline" id="btn-prev" onclick="changePage(-1)" disabled>← Prev</button>
+            <span id="page-indicator">Page 1</span>
+            <button class="btn btn-outline" id="btn-next" onclick="changePage(1)">Next →</button>
+        </div>
+    </section>
+
+    <!-- Evidence Lightbox Modal -->
+    <div id="lightbox" class="lightbox hidden" onclick="closeLightbox(event)">
+        <div class="lightbox-inner">
+            <button class="lightbox-close" onclick="closeLightbox()">✕ Close</button>
+            <img id="lightbox-img" src="" alt="Evidence snapshot" class="lightbox-img" />
+            <div class="lightbox-meta" id="lightbox-meta"></div>
+        </div>
+    </div>
+
+    <!-- ================================================================= -->
+    <!-- PAGE 4: ANALYTICS                                                 -->
+    <!-- ================================================================= -->
+    <section id="page-analytics" class="page">
+        <div class="page-header">
+            <h1>Analytics & Statistics</h1>
+            <p class="subtitle">Aggregate trends, distribution breakdowns, and timelines derived directly from SQLite</p>
+        </div>
+
+        <!-- Summary Metric Cards -->
+        <div class="cards-row">
+            <div class="stat-card">
+                <div class="stat-label">Total Detections</div>
+                <div class="stat-value" id="an-total">—</div>
+                <div class="stat-sub">Recorded in SQLite</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Most Frequent Animal</div>
+                <div class="stat-value" id="an-top-animal">—</div>
+                <div class="stat-sub">Highest frequency target</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Captured Evidence Photos</div>
+                <div class="stat-value" id="an-evidence">—</div>
+                <div class="stat-sub">Stored in evidence/ directory</div>
+            </div>
+        </div>
+
+        <!-- Timeline Chart: Detections Over Time -->
+        <div class="panel">
+            <div class="panel-header">
+                Detection Frequency Over Time
+                <span class="panel-badge">Timeline</span>
+            </div>
+            <div class="panel-body">
+                <div class="chart-canvas-wrapper" style="height: 260px;">
+                    <canvas id="chart-timeline"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Distribution Charts -->
+        <div class="charts-row">
+            <!-- Animal Distribution Chart -->
+            <div class="panel chart-panel">
+                <div class="panel-header">Animal Type Distribution</div>
+                <div class="panel-body">
+                    <div class="chart-canvas-wrapper" style="height: 220px;">
+                        <canvas id="chart-animal"></canvas>
+                    </div>
+                    <div id="animal-bars" class="bar-chart" style="margin-top: 1rem;"></div>
+                </div>
+            </div>
+
+            <!-- Risk Distribution Chart -->
+            <div class="panel chart-panel">
+                <div class="panel-header">Risk Level Distribution</div>
+                <div class="panel-body">
+                    <div class="chart-canvas-wrapper" style="height: 220px;">
+                        <canvas id="chart-risk"></canvas>
+                    </div>
+                    <div id="risk-bars" class="bar-chart" style="margin-top: 1rem;"></div>
+                </div>
+            </div>
+
+            <!-- Zone Distribution Chart -->
+            <div class="panel chart-panel">
+                <div class="panel-header">Danger Zone Distribution</div>
+                <div class="panel-body">
+                    <div class="chart-canvas-wrapper" style="height: 220px;">
+                        <canvas id="chart-zone"></canvas>
+                    </div>
+                    <div id="zone-bars" class="bar-chart" style="margin-top: 1rem;"></div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ================================================================= -->
+    <!-- PAGE 5: SETTINGS & MODEL CONFIGURATION                            -->
+    <!-- ================================================================= -->
+    <section id="page-settings" class="page">
+        <div class="page-header">
+            <h1>System Settings & Model Configuration</h1>
+            <p class="subtitle">Runtime parameters, custom model workflows, and safety disclaimers</p>
+        </div>
+
+        <!-- Model Configuration & Thresholds -->
+        <div class="panel">
+            <div class="panel-header">Model & Detection Parameters</div>
+            <div class="panel-body settings-body">
+                <div class="setting-form-row">
+                    <label for="cfg-model-path">Model Weight Path (.pt):</label>
+                    <div class="input-with-btn">
+                        <input type="text" id="cfg-model-path" value="models/animal_model.pt" />
+                        <button class="btn btn-outline" onclick="saveModelPath()">Save Model</button>
+                    </div>
+                </div>
+
+                <div class="setting-form-row">
+                    <label for="cfg-conf-slider">Confidence Threshold: <span id="cfg-conf-val">0.35</span></label>
+                    <div class="slider-with-btn">
+                        <input type="range" id="cfg-conf-slider" min="0.10" max="0.95" step="0.05" value="0.35" oninput="onConfSliderChange(this.value)" />
+                        <button class="btn btn-outline" onclick="saveConfidenceThreshold()">Apply</button>
+                    </div>
+                </div>
+
+                <div class="setting-row">
+                    <span class="setting-key">Active Target Classes:</span>
+                    <span class="setting-val" id="cfg-target-classes">cow, dog, horse, sheep, cat, elephant, bear, deer, goat, zebra, giraffe</span>
+                </div>
+                <div class="setting-row">
+                    <span class="setting-key">Tracker Algorithm:</span>
+                    <span class="setting-val">ByteTrack (bytetrack.yaml with persistent track IDs)</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Custom Model Support Guide -->
+        <div class="panel">
+            <div class="panel-header">Custom Model Support & Training Workflow</div>
+            <div class="panel-body">
+                <div class="workflow-steps">
+                    <div class="step-card">
+                        <div class="step-num">1</div>
+                        <div class="step-title">Dataset Collection</div>
+                        <div class="step-desc">Gather images of local road animals (e.g. cows, deer, stray dogs, goats, elephants).</div>
+                    </div>
+                    <div class="step-card">
+                        <div class="step-num">2</div>
+                        <div class="step-title">Annotation</div>
+                        <div class="step-desc">Label bounding boxes in YOLO format using tools such as Roboflow or CVAT.</div>
+                    </div>
+                    <div class="step-card">
+                        <div class="step-num">3</div>
+                        <div class="step-title">Training</div>
+                        <div class="step-desc">Train YOLOv8 on GPU: <code>yolo detect train data=data.yaml model=yolov8n.pt epochs=50 imgsz=640</code></div>
+                    </div>
+                    <div class="step-card">
+                        <div class="step-num">4</div>
+                        <div class="step-title">Deploy & Test</div>
+                        <div class="step-desc">Copy <code>runs/detect/train/weights/best.pt</code> to <code>models/animal_model.pt</code> and test.</div>
+                    </div>
+                </div>
+                <div class="model-class-note">
+                    <strong>⚠️ Model Class Scope Note:</strong> Standard YOLOv8 pretrained weights (COCO 80 classes) natively recognize <em>cow, dog, horse, sheep, cat, elephant, bear, zebra, giraffe</em>. Custom wildlife classes like <em>deer</em> and <em>goat</em> require a custom-trained model weight file.
+                </div>
+            </div>
+        </div>
+
+        <!-- Road Danger Zone Specification -->
+        <div class="panel">
+            <div class="panel-header">Virtual Road Danger Zone & Risk Logic</div>
+            <div class="panel-body settings-body">
+                <div class="setting-row"><span class="setting-key">Zone Geometry:</span><span class="setting-val">Virtual Perspective Trapezoid (Normalized: Bottom 12%-88%, Horizon 32%-68% at Y=42%)</span></div>
+                <div class="setting-row"><span class="setting-key">Near Road Buffer:</span><span class="setting-val">60 px polygon expansion margin</span></div>
+                <div class="setting-row"><span class="setting-key">Risk Evaluation:</span><span class="setting-val">SAFE → LOW | NEAR ROAD → MEDIUM | ON ROAD → HIGH</span></div>
+                <div class="setting-row"><span class="setting-key">Voice Alert:</span><span class="setting-val">Windows Native Speech Synthesizer (5.0s Cooldown)</span></div>
+            </div>
+        </div>
+
+        <!-- Safety & System Limitations -->
+        <div class="panel disclaimer-panel">
+            <div class="panel-header">⚠️ Safety Notice & System Limitations</div>
+            <div class="panel-body">
+                <p>This application is an <strong>experimental driver-assistance and safety prototype</strong> designed for educational and developmental purposes. It must <strong>not</strong> be relied upon as an autonomous safety or collision avoidance system.</p>
+                <ul>
+                    <li><strong>No 100% Accuracy Guarantee:</strong> Computer vision predictions can miss detections (false negatives) or report spurious objects (false positives).</li>
+                    <li><strong>Adverse Environmental Conditions:</strong> Rain, fog, snow, headlight glare, dusk, nighttime, and lens blur significantly degrade model accuracy.</li>
+                    <li><strong>Occlusions & Animal Angles:</strong> Partially hidden, lying down, or unusually positioned animals may not trigger bounding boxes.</li>
+                    <li><strong>Perspective Approximation:</strong> The road zone is an image-space virtual trapezoid and does not replace real-world LIDAR, depth, or stereo mapping.</li>
+                    <li><strong>Driver Responsibility:</strong> The vehicle driver remains 100% responsible at all times for vehicle operation and road awareness.</li>
+                </ul>
+            </div>
+        </div>
+    </section>
+
+</main>
+
+<!-- ===== Footer ===== -->
+<footer class="footer">
+    <span>RoadAnimal Alert &mdash; AI-Based Road Animal Detection System</span>
+    <span id="footer-db-count">Database: 0 records</span>
+</footer>
+
+<!-- Application Logic -->
+<script src="script.js"></script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+venv/
+.venv/
+
+# IDE
+.vscode/
+.idea/
+
+# Runtime generated data
+evidence/*.jpg
+evidence/*.png
+output/*.mp4
+output/*.avi
+database/*.db
+database/*.sqlite*
+
+# Duplicate nested directory
+Roadanimal/
